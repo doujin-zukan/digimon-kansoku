@@ -1,0 +1,100 @@
+name: fetch-images
+
+# カード画像（7,400ファイル・計1.1GB）を公式サイトから再取得して
+# リポジトリへコミットする一回限りの分割実行ワークフロー。
+# ローカルからの投入経路が無いため Actions 側で取得する。
+#
+# 実行手順（4分割、順番に1回ずつ。並行実行は concurrency で直列化）:
+#   1回目 start=0    count=1850
+#   2回目 start=1850 count=1850
+#   3回目 start=3700 count=1850
+#   4回目 start=5550 count=1850
+# 既存ファイルはスキップされるため、失敗した範囲は同じ入力で再実行すれば
+# 未取得分だけ取得する。公式サーバーは並列5でタイムアウト連発した実績が
+# あるため workers は3以下にすること。
+# 全分割完了後、assets/card-img のファイル数が7,400であることを確認する。
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "対象リスト（code順）の開始インデックス"
+        required: true
+        default: "0"
+      count:
+        description: "この実行で処理する件数"
+        required: true
+        default: "1850"
+      workers:
+        description: "並列数（公式レート制限のため3以下）"
+        required: true
+        default: "3"
+
+permissions:
+  contents: write
+
+# daily-update と同じグループで直列化し、同時コミット競合を防ぐ
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  fetch-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: pip install Pillow
+
+      - name: Restore DB from SQL dump
+        run: python3 scripts/db_io.py restore
+
+      - name: Fetch card images (slice)
+        id: fetch
+        continue-on-error: true
+        env:
+          START: ${{ inputs.start }}
+          COUNT: ${{ inputs.count }}
+          WORKERS: ${{ inputs.workers }}
+        run: |
+          set +e
+          python3 scripts/fetch_images.py \
+            --start "$START" --count "$COUNT" --workers "$WORKERS" \
+            2>&1 | tee fetch-images.log
+          code=${PIPESTATUS[0]}
+          echo "fetch_exit=$code" >> "$GITHUB_OUTPUT"
+          {
+            echo "### fetch-images start=$START count=$COUNT workers=$WORKERS exit=$code"
+            tail -n 5 fetch-images.log
+            echo "card-img files: $(ls assets/card-img 2>/dev/null | wc -l) / 7400"
+            if [ -s data/fetch_images_failed.txt ]; then
+              echo "failed codes: $(wc -l < data/fetch_images_failed.txt) (data/fetch_images_failed.txt)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Commit fetched images
+        if: always()
+        env:
+          START: ${{ inputs.start }}
+          COUNT: ${{ inputs.count }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config http.postBuffer 524288000
+          git add assets/card-img data/selfhost_checked.txt data/fetch_images_failed.txt
+          if git diff --cached --quiet; then
+            echo "no changes to commit"
+          else
+            git commit -m "fetch card images start=$START count=$COUNT"
+            git pull --rebase origin main
+            git push
+          fi
+          echo "card-img files now: $(ls assets/card-img | wc -l) / 7400"
