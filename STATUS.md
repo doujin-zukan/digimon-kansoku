@@ -108,3 +108,18 @@
 - リポジトリ総容量は約1.1GB（GitHub推奨1GBをやや超えるが上限5GB内）。日次Actionsのcheckoutは毎回約1.1GB取得で数分見込み、timeout 120分に対して問題なし。
 - FTP初回転送：dist 14,916ファイル・915MBを全量アップロード。deploy_ftp.py は4並列＋マニフェスト差分同期＋25件ごとのチェックポイント保存。所要見込みは10〜30分程度（ファイル数律速）。途中で止まってもマニフェストがコミットされ（commitステップは if: always()）、再実行で残りだけ送れる。2回目以降は変更ページのみの差分転送。
 - 公開完了条件：本番で広告タグ＋クリエイティブ配信＋ads.txt 200 を確認すること。
+
+## 2026-12-11 リポジトリ投入（コード一式のみ完了、画像は未投入）
+- git直接pushは不可と実測：SSH（22/443とも）は egress proxy に切断され、HTTPS push 用トークンも無い（gh未認証、GH_TOKEN等なし）。SSH鍵はあるが経路が無い。
+- 代替としてコード一式25ファイル（約4.1MB）を GitHub コネクタ push_files で投入済み。commit `8920978913cf45232de538ba8dc7ce000726d554`（main）。内訳：scripts/13点、data/kansoku.sql、data/selfhost_checked.txt、assets/icon/6点、assets/header.webp.b64、README.md、STATUS.md、research-sources.md。リポジトリのツリーで25ファイルを確認済み。
+- `.github/workflows/daily.yml` は未投入（コネクタ経由はAppにworkflows権限が無く403。親がブラウザで作成する）。
+- カード画像 `assets/card-img/*.webp.b64`（7,400ファイル・1.1GB）は未投入。コネクタ push_files の上限は1回2,000ファイル・16MiBのため、最低でも69回以上の承認付きpushが必要で現実的でない。投入経路は親判断（例：Actions側で fetch_images.py を実行して公式から再取得しコミットさせる／ブラウザアップロード／git経路の確保）。再取得時は公式サーバーのレート制限（初回5,215件でタイムアウト連発、並列3で完走）に注意。
+- 同期記録：~/workspace/digimon-kansoku.muse-github-snapshot-sync.json
+
+## 2026-12-11 画像再取得ワークフロー（Actions側で公式から取得してコミット）
+- 方針：画像7,400ファイル・1.1GBはローカルから投入せず、GitHub Actions側で `scripts/fetch_images.py` を実行して公式から再取得し、`assets/card-img/` へコミットさせる。
+- `fetch_images.py` 改修：`--start/--count` 分割実行（対象は価格付き7,400種をcode順にスライス）、既定 `--workers 3`（初回5,215件でタイムアウト連発した実績のため。日次collect経由も3になる）、既存ファイル（1KB超）はスキップして再実行で未取得分だけ取得、失敗は `data/fetch_images_failed.txt` に記録して継続、一部でも取得できれば終了コード0（コミットを止めない）。命名・形式は従来どおり `<slug>.webp.b64`（WebP quality=90）。
+- ローカル検証：dry-runで対象7,400件・スライス件数一致。実取得6件（並列3・約5秒）が既存ファイルとバイト完全一致（430x600 WebP）。1件あたり実効約1.5〜2.4秒/ワーカー見込みで、1,850件×並列3は約15〜25分＋push（約275MB）数分、timeout 120分に十分収まる。
+- `.github/workflows/fetch-images.yml` をローカル作成（workflow_dispatch入力 start/count/workers、permissions contents:write、concurrencyはdaily-updateと同グループで直列化、checkout→Python 3.12→Pillow→DB復元→取得→`assets/card-img`＋checked/failedをコミット＆push）。コネクタ経由ではworkflows権限が無く投入できないため、親がブラウザで作成する。
+- 実行手順（4分割、順に1回ずつ）：start=0/1850/3700/5550、count=1850、workers=3。失敗範囲は同じ入力で再実行（既存スキップで残りだけ取得）。全完了後に `assets/card-img` が7,400ファイルであることを確認する。
+- 注意：`daily.yml` にはPillowインストールが無く、日次collectの画像取得ステップはActions上で失敗する（生成は前回データで継続するが、新規カード画像は付かない）。daily.yml作成時に `pip install Pillow` ステップ追加が必要。
