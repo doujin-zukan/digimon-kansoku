@@ -106,6 +106,24 @@ for (const rel of ["assets/app.js", "assets/cards-data.js"]) {
 check("localStorageキー digimon-mylist",
   fs.readFileSync(path.join(DIST, "assets/app.js"), "utf8")
     .includes("digimon-mylist"));
+// 価格判定（2026-12-12 社長指示）: 全カードページに判定UI、または
+// 記録皆無カード向けの「判定できません」表示があること。判定UIが
+// あるページには入力欄と判定ボタンが揃い、app.js に判定処理がある。
+const cardIdx = htmlFiles
+  .map((f, i) => [f, i])
+  .filter(([f]) => path.relative(DIST, f).startsWith("card" + path.sep));
+const pcUi = cardIdx.filter(([, i]) => texts[i].includes("data-price-check"));
+const pcNone = cardIdx.filter(([, i]) =>
+  texts[i].includes("判定に使える価格記録がまだないため"));
+check("カードページ価格判定UI（全カードページ）",
+  cardIdx.length > 0 && pcUi.length + pcNone.length === cardIdx.length,
+  `UI ${pcUi.length} / 判定不可表示 ${pcNone.length} / カード ${cardIdx.length}`);
+check("価格判定UIに入力欄と判定ボタン",
+  pcUi.every(([, i]) => texts[i].includes('class="pc-input"') &&
+    texts[i].includes("data-pc-btn") && texts[i].includes("判定する")));
+check("app.jsに価格判定処理",
+  fs.readFileSync(path.join(DIST, "assets/app.js"), "utf8")
+    .includes("data-price-check"));
 
 console.log(fail ? `\n${fail}件 FAIL` : "\nALL PASS");
 process.exit(fail ? 1 : 0);
