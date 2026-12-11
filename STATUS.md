@@ -123,3 +123,5 @@
 - `.github/workflows/fetch-images.yml` をローカル作成（workflow_dispatch入力 start/count/workers、permissions contents:write、concurrencyはdaily-updateと同グループで直列化、checkout→Python 3.12→Pillow→DB復元→取得→`assets/card-img`＋checked/failedをコミット＆push）。コネクタ経由ではworkflows権限が無く投入できないため、親がブラウザで作成する。
 - 実行手順（4分割、順に1回ずつ）：start=0/1850/3700/5550、count=1850、workers=3。失敗範囲は同じ入力で再実行（既存スキップで残りだけ取得）。全完了後に `assets/card-img` が7,400ファイルであることを確認する。
 - 注意：`daily.yml` にはPillowインストールが無く、日次collectの画像取得ステップはActions上で失敗する（生成は前回データで継続するが、新規カード画像は付かない）。daily.yml作成時に `pip install Pillow` ステップ追加が必要。
+
+- 2026-12-11：存在しないURLが404でなく500になる欠陥の横展開修正。生成器に `writePage(".htaccess", "ErrorDocument 404 /404.html\n")` をads.txt出力直後へ追加（node --check OK）。本番反映はdaily-update実行後。
