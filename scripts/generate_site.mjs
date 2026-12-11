@@ -314,6 +314,93 @@ const buyLabel = (c) => c.buyReal
 const sellLabel = (c) => c.sellBest
   ? `販売価格（${SHOP_LABEL[c.sellBest.src]}）` : "販売価格";
 
+// 市況解説文（2026-12-11 社長承認、ホロカ実装 be51ddc と同仕様）:
+// 価格データからテンプレートで自動生成する。文章量を増やして自動
+// 広告のページ内ディスプレイを差し込まれやすくし、検索インデックス
+// の材料も増やすのが目的。実データがある項目だけで文を組み立て、
+// 無い項目の文は出さない。派生数値（増減率・差額・比率）はここで
+// 機械的に計算する。価格はカードページの表示値（販売＝sellBest＝
+// 在庫あり直近の最安、買取＝buyOf＝実買取最高→買取目安）と一致させる。
+function marketCommentary(c) {
+  const sents = [];
+  const introParts = [];
+  if (c.set_name || c.set_code) introParts.push(`${esc(c.series_name)}収録`);
+  if (c.rarity) introParts.push(`レアリティ${esc(c.rarity)}`);
+  if (c.variant) introParts.push(`${esc(c.variant)}仕様`);
+  if (introParts.length) {
+    sents.push(`${esc(c.name)}（${esc(c.card_code)}）は${introParts.join("、")}のカードです。`);
+  }
+  const sellDisp = c.sellBest?.row.price ?? null;
+  if (sellDisp != null) {
+    const sellRow = c.sellBest.row;
+    const label = sellLabel(c);
+    const outOfStock = c.sellYuyuNow &&
+      (c.sellYuyuNow.price == null || c.sellYuyuNow.stock === 0);
+    if (outOfStock) {
+      sents.push(`在庫があった${sellRow.date}時点の${label}は${yen(sellDisp)}で、現在は在庫がありません。`);
+    } else {
+      sents.push(`${label}は${sellRow.date}記録で${yen(sellDisp)}です。`);
+    }
+  }
+  // 価格推移（販売価格の在庫あり記録が2時点以上ある場合のみ。
+  // 在庫0行の価格は表示価格に使わないため推移の基準にも含めない）
+  const priced = c.hist.yuyutei_sell
+    .filter((h) => h.price != null && h.stock !== 0);
+  if (priced.length >= 2) {
+    const cur = priced[priced.length - 1];
+    let past = null, period = "";
+    for (const days of [30, 7]) {
+      const target = addDays(cur.date, -days);
+      if (priced[0].date <= target) {
+        const v = valueAt(priced, target);
+        if (v != null && v > 0) { past = v; period = `直近${days}日`; break; }
+      }
+    }
+    if (past == null && priced[0].date < cur.date && priced[0].price > 0) {
+      past = priced[0].price;
+      period = `観測開始（${priced[0].date}）から現在まで`;
+    }
+    if (past != null) {
+      const pct = (cur.price - past) / past * 100;
+      const pctAbs = Math.abs(pct).toFixed(1);
+      if (pct >= 5) {
+        sents.push(`${period}では${yen(past)}から${yen(cur.price)}へ約${pctAbs}%上昇しており、相場は強含みです。`);
+      } else if (pct > 0.5) {
+        sents.push(`${period}では${yen(past)}から${yen(cur.price)}へ約${pctAbs}%の小幅な上昇となっています。`);
+      } else if (pct <= -5) {
+        sents.push(`${period}では${yen(past)}から${yen(cur.price)}へ約${pctAbs}%下落しており、相場は弱含みです。`);
+      } else if (pct < -0.5) {
+        sents.push(`${period}では${yen(past)}から${yen(cur.price)}へ約${pctAbs}%の小幅な下落となっています。`);
+      } else {
+        sents.push(`${period}の価格は${yen(past)}から${yen(cur.price)}で、大きな変動はなく横ばいです。`);
+      }
+    }
+  }
+  // 買取との比較（販売価格が無いカードは買取価格だけを述べる）
+  const buy = buyOf(c);
+  if (buy?.price != null) {
+    const buyLbl = buy.src === "pricebase"
+      ? "買取目安（PRICE BASE）" : `買取価格（${SHOP_LABEL[buy.src]}）`;
+    if (sellDisp == null) {
+      sents.push(`${buyLbl}は${buy.date}記録で${yen(buy.price)}です。`);
+    } else if (buy.price < sellDisp) {
+      const ratio = Math.round(buy.price / sellDisp * 100);
+      sents.push(`${buyLbl}は${yen(buy.price)}で、販売価格との差は${yen(sellDisp - buy.price)}（買取は販売価格の約${ratio}%）です。`);
+    } else if (buy.price > sellDisp) {
+      sents.push(`${buyLbl}は${yen(buy.price)}で、販売価格を上回っています。`);
+    } else {
+      sents.push(`${buyLbl}は${yen(buy.price)}で、販売価格と同額です。`);
+    }
+  }
+  // フリマ相場（枠が余る場合のみ）
+  if (sents.length < 4 && c.fstat && c.fstat.count > 0 &&
+      c.fstat.median != null) {
+    sents.push(`Yahoo!フリマでは出品${c.fstat.count}件、出品価格の中央値は${yen(c.fstat.median)}です。`);
+  }
+  if (sents.length < 2) return "";
+  return `<h2>市況解説</h2>\n<p>${sents.slice(0, 4).join("")}</p>\n`;
+}
+
 // ---------- 自前配信画像の解決 ----------
 // 画像は assets/card-img/<slug>.webp.b64 が存在するものだけ
 // 自前配信する。slug は code 小文字化＋「_」→「-」（fetch_images.py
@@ -1393,7 +1480,7 @@ ${j.key === "none" ? "" : `<div style="margin:8px 0">${judgeBadge(j, ' style="fo
 </div>
 <p class="muted small" style="margin-top:10px">買取価格はフルアヘッドと遊々亭の買取表の価格で、2店のうち高い方を「最高」として表示しています。販売価格は遊々亭のオンラインショップ表示価格（最安）で、在庫がない場合は直近に在庫があった時点の価格とその記録日を表示しています。買取目安はPRICE BASEの高額買取表の価格で、実買取価格がないカードの目安として表示します。フリマ相場はYahoo!フリマに出品中の価格（型番＋レアリティで仕様ごとに集計）の統計です。出典ごとに性質が異なるため単純比較はできません。</p>
 <p style="margin-top:14px"><button class="btn ghost" type="button" data-mylist="${esc(c.code)}">☆ ポートフォリオに追加</button></p>
-<h2>価格推移</h2>
+${marketCommentary(c)}<h2>価格推移</h2>
 <div class="panel">${priceChart([
 { label: "買取価格（フルアヘッド）", color: "#2563eb", hist: c.hist.fullahead },
 { label: "買取価格（遊々亭）", color: "#7c3aed", hist: c.hist.yuyutei_buy },
