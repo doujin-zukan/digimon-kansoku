@@ -594,7 +594,6 @@ const SISTER_SITES = [
   { key: "aikatsu", name: "アイカツ買取＆販売価格観測所", url: "https://aikatsu.kurousagi-investor.com/", desc: "アイカツカードの買取価格・フリマ相場を毎日記録" },
   { key: "aipri", name: "アイプリ買取＆販売価格観測所", url: "https://aipri.kurousagi-investor.com/", desc: "アイプリカードの買取価格・フリマ相場を毎日記録" },
   { key: "shadoba", name: "シャドバ観測所", url: "https://shadoba.kurousagi-investor.com/", desc: "シャドウバース エボルヴ（シャドバ）の販売価格・買取目安を毎日記録" },
-  { key: "mtg", name: "MTG買取＆販売価格観測所", url: "https://mtg.kurousagi-investor.com/", desc: "マジック：ザ・ギャザリング（MTG）の買取価格・販売価格を毎日記録" },
   { key: "motorola", name: "モトローラ買取＆販売価格観測所", url: "https://motorola.kurousagi-investor.com/", desc: "モトローラ製スマートフォンの買取価格・販売価格を毎日記録" },
   { key: "gundam", name: "ガンダムカード買取＆販売価格観測所", url: "https://gundam.kurousagi-investor.com/", desc: "ガンダムカードゲームの買取価格・販売価格を毎日記録" },
   { key: "pixel", name: "Google Pixel買取＆販売価格観測所", url: "https://pixel.kurousagi-investor.com/", desc: "Google Pixelスマートフォンの買取価格・販売価格を毎日記録" },
