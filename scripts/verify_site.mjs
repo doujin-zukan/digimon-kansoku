@@ -26,7 +26,7 @@ const count = (re) => texts.filter((t) => re.test(t)).length;
 const n = htmlFiles.length;
 
 check("生成ページ数", n > 0, `${n}ページ`);
-check("手動広告スロット（div.ad-slot）全ページ", count(/class="ad-slot"/) === n);
+check("手動広告スロット（div.ad-slot）全ページ", count(/class="ad-slot[ "]/) === n);
 check("スロットID 9533069498 全ページ", count(/data-ad-slot="9533069498"/) === n);
 check("発行者 ca-pub-9549524315892885 全ページ",
   count(/ca-pub-9549524315892885/) === n);
