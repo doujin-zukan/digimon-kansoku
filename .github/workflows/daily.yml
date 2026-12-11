@@ -31,9 +31,9 @@ jobs:
           node-version: "22"
 
       - name: Install Python dependencies
-              run: pip install Pillow
+        run: pip install Pillow
               
-              - name: Restore DB from SQL dump
+      - name: Restore DB from SQL dump
         run: python3 scripts/db_io.py restore
 
       - name: Collect prices
