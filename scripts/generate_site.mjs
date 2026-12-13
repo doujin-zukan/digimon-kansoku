@@ -961,9 +961,8 @@ function navHtml(active) {
 // 版数は「ビルド日＋内容の SHA-256 先頭8桁」で機械生成する。
 // 内容が変われば URL が必ず変わり、日次ビルドでもビルド日成分で
 // 毎日 URL が更新される（手書き版数の上げ忘れ事故の再発防止）。
-const ASSET_DAY = today.replaceAll("-", "");
 const assetVer = (s) =>
-  ASSET_DAY + "-" + createHash("sha256").update(s).digest("hex").slice(0, 8);
+  createHash("sha256").update(s).digest("hex").slice(0, 8);
 const CSS_V = assetVer(CSS);
 const APP_V = assetVer(APP_JS);
 const ICON_DIR_P = path.join(BASE, "assets", "icon");
@@ -1002,11 +1001,13 @@ function layout({ title, desc, path: p, body, active = "",
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${SITE}">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"${SITE}","url":"${ORIGIN}/"}</script>
+<link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
+<link rel="preload" as="image" href="/assets/header.webp" fetchpriority="high">
 <link rel="stylesheet" href="/style.css?v=${CSS_V}">
 ${iconLinks}<meta name="theme-color" content="#1d4ed8">
 ${HAS_HEADER ? "<style>.site-title{display:none}</style>\n" : ""}${extraHead}${ADSENSE_CODE ? ADSENSE_CODE + "\n" : ""}</head>
 <body>
-<header>${HAS_HEADER ? `<div class="hero"><a href="/"><img src="/assets/header.webp" alt="${SITE}"></a></div>` : ""}<div class="header-inner">
+<header>${HAS_HEADER ? `<div class="hero"><a href="/"><img src="/assets/header.webp" alt="${SITE}" fetchpriority="high" decoding="async"></a></div>` : ""}<div class="header-inner">
 <div class="site-title"><a href="/">デジモンカード<span class="accent">買取＆販売価格</span>観測所</a></div>
 <button class="menu-btn" id="menu-btn" type="button" aria-label="メニューを開く" aria-expanded="false" aria-controls="main-nav">☰</button>
 <nav class="main" id="main-nav">${nav.main}</nav>
@@ -1060,7 +1061,7 @@ function thumbHtml(item, cls = "thumb") {
     ? ` style="width:${s[0]}px;height:${s[1]}px;display:inline-flex;align-items:center;justify-content:center"`
     : "";
   if (item.image_url) {
-    return `<img class="${cls}" src="${esc(item.image_url)}" alt="${esc(item.name)} ${esc(item.card_code)} ${esc(rarityLabel(item.rarity))} カード画像" loading="lazy"${sizeAttr}>`;
+    return `<img class="${cls}" src="${esc(item.image_url)}" alt="${esc(item.name)} ${esc(item.card_code)} ${esc(rarityLabel(item.rarity))} カード画像" loading="lazy" decoding="async"${sizeAttr}>`;
   }
   return `<span class="${cls} ph"${phStyle}>画像なし</span>`;
 }
@@ -1406,7 +1407,7 @@ page("all-card/index.html", "/all-card/", "カード一覧",
     return '<svg class="spark" width="200" height="40" viewBox="0 0 200 40"><polyline points="'+pts+'" fill="none" stroke="#2563eb" stroke-width="2"/></svg>';
   }
   function thumb(c){
-    return c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="'+c.name+' '+c.cardCode+' '+c.rarity+' カード画像" loading="lazy">'
+    return c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="'+c.name+' '+c.cardCode+' '+c.rarity+' カード画像" loading="lazy" decoding="async">'
                  : '<span class="thumb ph" style="width:54px;height:76px;display:inline-flex;align-items:center;justify-content:center">画像なし</span>';
   }
   function render(){
@@ -1528,7 +1529,7 @@ var arrow = p>0.05?'▲':p<-0.05?'▼':'―';
 return '<span class="chg '+cls+'">'+arrow+(p>0?'+':'')+p.toFixed(1)+'%</span>';
 }
 function thumb(x){
-return x.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+x.img+'" alt="'+x.name+' '+x.cardCode+' '+x.rarity+' カード画像" loading="lazy">'
+return x.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+x.img+'" alt="'+x.name+' '+x.cardCode+' '+x.rarity+' カード画像" loading="lazy" decoding="async">'
              : '<span class="thumb ph" style="width:54px;height:76px;display:inline-flex;align-items:center;justify-content:center">画像なし</span>';
 }
 function render(){
@@ -1898,7 +1899,7 @@ c.code.toLowerCase().indexOf(t) >= 0;
 count.textContent = hits.length + '件';
 out.innerHTML = hits.slice(0, 100).map(function(c){
 return '<div class="card"><div class="card-top">' +
-(c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="'+c.name+' '+c.cardCode+' '+c.rarity+' カード画像" loading="lazy">'
+(c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="'+c.name+' '+c.cardCode+' '+c.rarity+' カード画像" loading="lazy" decoding="async">'
        : '<span class="thumb ph" style="width:54px;height:76px;display:inline-flex;align-items:center;justify-content:center">画像なし</span>') +
 '<div class="card-main"><div class="name"><a href="'+c.url+'">'+c.name+'</a></div>' +
 '<div class="code">'+c.cardCode+'</div>' +
@@ -2060,7 +2061,12 @@ writePage("ads.txt",
 // 存在しないURLが500になる問題の修正（2026-12-11品質チェックで発見、全サイト共通）。
 // ルートに ErrorDocument が無いと Xserver 側で 500 になるため、生成した
 // 404.html を明示的に紐付ける。
-writePage(".htaccess", "ErrorDocument 404 /404.html\n");
+writePage(".htaccess", "ErrorDocument 404 /404.html\n" +
+  "<IfModule mod_headers.c>\n" +
+  "  <FilesMatch \"\\.webp$\">\n" +
+  "    Header set Cache-Control \"public, max-age=604800\"\n" +
+  "  </FilesMatch>\n" +
+  "</IfModule>\n");
 writePage("sitemap.xml",
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
   sitemapUrls.map((u) => `<url><loc>${ORIGIN}${u}</loc><lastmod>${today}</lastmod></url>`).join("\n") +
