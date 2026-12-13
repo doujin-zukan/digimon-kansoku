@@ -1060,7 +1060,7 @@ function thumbHtml(item, cls = "thumb") {
     ? ` style="width:${s[0]}px;height:${s[1]}px;display:inline-flex;align-items:center;justify-content:center"`
     : "";
   if (item.image_url) {
-    return `<img class="${cls}" src="${esc(item.image_url)}" alt="${esc(item.name)}" loading="lazy"${sizeAttr}>`;
+    return `<img class="${cls}" src="${esc(item.image_url)}" alt="${esc(item.name)} ${esc(item.card_code)} ${esc(rarityLabel(item.rarity))} カード画像" loading="lazy"${sizeAttr}>`;
   }
   return `<span class="${cls} ph"${phStyle}>画像なし</span>`;
 }
@@ -1406,7 +1406,7 @@ page("all-card/index.html", "/all-card/", "カード一覧",
     return '<svg class="spark" width="200" height="40" viewBox="0 0 200 40"><polyline points="'+pts+'" fill="none" stroke="#2563eb" stroke-width="2"/></svg>';
   }
   function thumb(c){
-    return c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="'+c.name+'" loading="lazy">'
+    return c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="'+c.name+' '+c.cardCode+' '+c.rarity+' カード画像" loading="lazy">'
                  : '<span class="thumb ph" style="width:54px;height:76px;display:inline-flex;align-items:center;justify-content:center">画像なし</span>';
   }
   function render(){
@@ -1528,7 +1528,7 @@ var arrow = p>0.05?'▲':p<-0.05?'▼':'―';
 return '<span class="chg '+cls+'">'+arrow+(p>0?'+':'')+p.toFixed(1)+'%</span>';
 }
 function thumb(x){
-return x.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+x.img+'" alt="'+x.name+'" loading="lazy">'
+return x.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+x.img+'" alt="'+x.name+' '+x.cardCode+' '+x.rarity+' カード画像" loading="lazy">'
              : '<span class="thumb ph" style="width:54px;height:76px;display:inline-flex;align-items:center;justify-content:center">画像なし</span>';
 }
 function render(){
@@ -1898,7 +1898,7 @@ c.code.toLowerCase().indexOf(t) >= 0;
 count.textContent = hits.length + '件';
 out.innerHTML = hits.slice(0, 100).map(function(c){
 return '<div class="card"><div class="card-top">' +
-(c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="'+c.name+'" loading="lazy">'
+(c.img ? '<img class="thumb" width="54" height="76" style="width:54px;height:76px;object-fit:cover" src="'+c.img+'" alt="'+c.name+' '+c.cardCode+' '+c.rarity+' カード画像" loading="lazy">'
        : '<span class="thumb ph" style="width:54px;height:76px;display:inline-flex;align-items:center;justify-content:center">画像なし</span>') +
 '<div class="card-main"><div class="name"><a href="'+c.url+'">'+c.name+'</a></div>' +
 '<div class="code">'+c.cardCode+'</div>' +
