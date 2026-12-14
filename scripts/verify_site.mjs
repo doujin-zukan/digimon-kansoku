@@ -15,6 +15,11 @@ const walk = (dir) => {
   }
 };
 walk(DIST);
+// 親ディレクトリ403対策のリダイレクト用フォールバック（meta refreshのみ、
+// 広告・ナビなし、sitemap非掲載）は通常ページではないため全ページ検査から除外する。
+const redirectStubs = htmlFiles.filter((f) =>
+  /http-equiv="refresh"/.test(fs.readFileSync(f, "utf8")));
+for (const f of redirectStubs) htmlFiles.splice(htmlFiles.indexOf(f), 1);
 
 let fail = 0;
 const check = (label, cond, extra = "") => {
@@ -26,6 +31,8 @@ const count = (re) => texts.filter((t) => re.test(t)).length;
 const n = htmlFiles.length;
 
 check("生成ページ数", n > 0, `${n}ページ`);
+check("親ディレクトリ用リダイレクトstub存在", redirectStubs.length >= 1,
+  redirectStubs.map((f) => path.relative(DIST, f)).join(","));
 check("手動広告スロット（div.ad-slot）全ページ", count(/class="ad-slot[ "]/) === n);
 check("スロットID 9533069498 全ページ", count(/data-ad-slot="9533069498"/) === n);
 check("発行者 ca-pub-9549524315892885 全ページ",
