@@ -1358,7 +1358,7 @@ ${fallers.length
   { active: "home", topPage: true });
 
 // ---------- カード一覧 ----------
-page("all-card/index.html", "/all-card/", "カード一覧",
+page("all-card/index.html", "/all-card/", "デジモンカード一覧｜買取価格・販売価格・相場",
   `デジモンカード収録${nonBox.length}種の買取価格・販売価格・フリマ相場一覧。検索・区分/レアリティ絞り込み・価格/変動率ソート。`,
   `<h1>カード一覧</h1>
 <p class="muted">価格が記録された${nonBox.length}種を収録。価格は${today}時点の記録です。</p>
@@ -1472,7 +1472,7 @@ function indexStats(series) {
 </div>`;
 }
 
-page("chart-index/index.html", "/chart-index/", "デジモン指数",
+page("chart-index/index.html", "/chart-index/", "デジモン指数｜デジモンカード価格指数",
   `デジモンカードの基準価格上位${INDEX_SIZE}種の価格指数。基準日${indexBaseDate}=100。`,
   `<h1>デジモン指数</h1>
 <p class="muted">基準日（${indexBaseDate}）の基準価格（販売価格→フリマ相場→買取価格→買取目安の優先順で採用）上位${indexMembers.length}種を固定バスケットとし、各カードの価格比の平均を指数化したものです。基準日＝100。<a href="/chart-index/about/">指数の定義・計算方法 →</a></p>
@@ -1795,7 +1795,7 @@ function rankBadge(i) {
 }
 const byBuyRealDesc = [...nonBox].filter((c) => c.buyReal)
   .sort((a, b) => b.buyReal.row.price - a.buyReal.row.price);
-page("ranking/index.html", "/ranking/", "高額ランキング",
+page("ranking/index.html", "/ranking/", "デジモンカード高額ランキング｜買取価格・販売価格",
 "デジモンカードの総合ランキング・買取価格（店別比較）・販売価格・フリマ相場の高額ランキング。",
 `<h1>高額ランキング</h1>
 <h2>高騰トレンド（${risers.some((p) => p.weekly) ? "前日比＋週間" : "前日比"}）</h2>
@@ -1839,13 +1839,13 @@ ${byBuyPbDesc.filter((c) => c.buyPb).slice(0, 100).map((c, i) =>
 
 // ---------- 収録区分・レアリティの一覧ハブ ----------
 // /series/ と /rarity/ に index が無いとサーバが403を返し、ハブURLが死ぬため一覧ページを置く。
-page("series/index.html", "/series/", "収録区分一覧",
+page("series/index.html", "/series/", "デジモンカード収録区分一覧｜弾別買取価格・相場",
 `デジモンカードの収録区分一覧。全${seriesList.length}区分、各区分の収録カードの買取価格・販売価格を観測中。`,
 `<h1>収録区分一覧</h1>
 <p class="muted">収録カードを弾・区分ごとに見る。</p>
 <div class="cards">${seriesList.map((p) =>
   `<div class="card"><div class="name"><a href="/series/${p.key}/">${esc(p.name)}</a></div><div class="muted">${p.members.length}種収録</div></div>`).join("")}</div>`);
-page("rarity/index.html", "/rarity/", "レアリティ一覧",
+page("rarity/index.html", "/rarity/", "デジモンカード レアリティ別一覧｜買取価格・相場",
 `デジモンカードのレアリティ一覧。全${rarityList.length}種、各レアリティの収録カードの買取価格・販売価格を観測中。`,
 `<h1>レアリティ一覧</h1>
 <p class="muted">収録カードをレアリティごとに見る。</p>
