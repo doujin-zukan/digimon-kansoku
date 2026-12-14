@@ -146,6 +146,13 @@ def main():
     manifest = load_manifest()
     to_upload = sorted(p for p, h in local.items()
                        if manifest.get(p) != h)
+    # PDCA 2026-12-14: manifestと本番実物のズレでトップの旧版
+    # （削除済みXperia姉妹リンク）が残ったため、トップと.htaccessは
+    # 毎回必ずアップロードして実物と生成物を一致させる。
+    for p in ("index.html", ".htaccess"):
+        if p in local and p not in to_upload:
+            to_upload.append(p)
+    to_upload.sort()
     to_delete = sorted(p for p in manifest
                        if p not in local and p not in PROTECTED)
     print("deploy: local=%d upload=%d delete=%d"

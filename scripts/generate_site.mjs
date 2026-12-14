@@ -2076,7 +2076,12 @@ for (const [dir, target, label] of [["card","/all-card/","カード一覧"]]) {
 <meta http-equiv="refresh" content="0; url=${target}">
 </head><body><p><a href="${target}">${label}へ移動します</a></p></body></html>`);
 }
-writePage(".htaccess", "ErrorDocument 404 /404.html\n" +
+// PDCA 2026-12-14: 存在しないURLが500になる問題。親public_html/.htaccessの
+// WordPressリライト規則がサブドメインへ継承され、ErrorDocumentの内部
+// リダイレクトを壊している疑い。まずデジモンでRewriteEngine Offを検証し、
+// 効けば残りサイトへ横展開する。
+writePage(".htaccess", "RewriteEngine Off\n" +
+  "ErrorDocument 404 /404.html\n" +
   "RedirectMatch 301 ^/card/?$ /all-card/\n" +
   "<IfModule mod_headers.c>\n" +
   "  <FilesMatch \"\\.webp$\">\n" +
