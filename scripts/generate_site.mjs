@@ -252,7 +252,7 @@ function judge(card) {
   const cur = latest(hist).price;
   // 現在価格が NULL（売り切れ等で価格なし）のときは判定しない
   if (cur == null) return { key: "none", label: "", src };
-  const min = Math.min(...hist.filter((h) => h.price != null)
+  const min = Math.min(...hist.filter((h) => h.price != null && h.price > 0)
     .map((h) => h.price));
   if (days < 14) {
     return { key: "pending", label: "観測中", src, days, cur, min,
@@ -1116,11 +1116,11 @@ function priceChart(series, { height = 220 } = {}) {
   const W = 880, H = height, PL = 74, PR = 12, PT = 12, PB = 26;
   const t0 = Date.parse(firstDate);
   const needsPad = series.some((s) => {
-    const r = s.hist.filter((h) => h.price != null);
+    const r = s.hist.filter((h) => h.price != null && h.price > 0);
     return r.length && r[0].date >= today;
   });
   const t1 = Math.max(Date.parse(today), t0 + 86400000) + (needsPad ? 86400000 : 0);
-  const prices = all.map((h) => h.price).filter((v) => v != null);
+  const prices = all.map((h) => h.price).filter((v) => v != null && v > 0);
   if (!prices.length) return "";
   let min = Math.min(...prices), max = Math.max(...prices);
   if (min === max) { min = Math.floor(min * 0.9); max = Math.ceil(max * 1.1) || 1; }
@@ -1136,7 +1136,7 @@ function priceChart(series, { height = 220 } = {}) {
   // NULL 行は価格なしへの状態変化マーカーのため読み飛ばし、実記録
   // 点にはドットを打つ。
   const lines = series.map((s) => {
-    const recs = s.hist.filter((h) => h.price != null);
+    const recs = s.hist.filter((h) => h.price != null && h.price > 0);
     if (!recs.length) return "";
     const chartVal = (d) => {
       let v = null;
@@ -1715,7 +1715,7 @@ function sellNoteFor(now, priced) {
 for (const c of pubs) {
 const j = c.judge;
 const bh = baseHist(c);
-const prices = bh.map((h) => h.price).filter((p) => p != null);
+const prices = bh.map((h) => h.price).filter((p) => p != null && p > 0); // ¥0/価格なし記録を統計に入れない
 const buy = buyOf(c);
 page(`card/${slug(c.code)}/index.html`, `/card/${slug(c.code)}/`,
 `${c.name}（${c.card_code}）の買取価格・販売価格・相場`,
