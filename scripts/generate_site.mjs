@@ -1359,7 +1359,7 @@ ${fallers.length
   { active: "home", topPage: true });
 
 // ---------- カード一覧 ----------
-page("all-card/index.html", "/all-card/", "デジモンカード一覧｜買取価格・販売価格・相場",
+page("all-card/index.html", "/all-card/", "デジモンカード一覧｜カードの値段・買取価格・相場",
   `デジモンカード収録${nonBox.length}種の買取価格・販売価格・フリマ相場一覧。検索・区分/レアリティ絞り込み・価格/変動率ソート。`,
   `<h1>カード一覧</h1>
 <p class="muted">価格が記録された${nonBox.length}種を収録。価格は${today}時点の記録です。</p>
@@ -1473,7 +1473,7 @@ function indexStats(series) {
 </div>`;
 }
 
-page("chart-index/index.html", "/chart-index/", "デジモン指数｜デジモンカード価格指数",
+page("chart-index/index.html", "/chart-index/", "デジモンカード指数｜カード価格指数・相場の動き",
   `デジモンカードの基準価格上位${INDEX_SIZE}種の価格指数。基準日${indexBaseDate}=100。`,
   `<h1>デジモン指数</h1>
 <p class="muted">基準日（${indexBaseDate}）の基準価格（販売価格→フリマ相場→買取価格→買取目安の優先順で採用）上位${indexMembers.length}種を固定バスケットとし、各カードの価格比の平均を指数化したものです。基準日＝100。<a href="/chart-index/about/">指数の定義・計算方法 →</a></p>
@@ -1719,7 +1719,12 @@ const prices = bh.map((h) => h.price).filter((p) => p != null && p > 0); // ¥0/
 const buy = buyOf(c);
 page(`card/${slug(c.code)}/index.html`, `/card/${slug(c.code)}/`,
 `${c.name}（${c.card_code}）の買取価格・販売価格・相場`,
-`${c.name}（${c.card_code}・${rarityLabel(c.rarity)}）の買取価格・販売価格・フリマ相場と価格推移、買い時判定。買取は店別に比較できます。`,
+(() => { const mp = [];
+  if (c.sellBest?.row?.price > 0) mp.push(`販売価格は${yen(c.sellBest.row.price)}（${c.sellBest.row.date}記録）`);
+  if (buy?.price > 0) mp.push(`買取価格は${yen(buy.price)}（${buy.date}記録）`);
+  return mp.length
+    ? `${c.name}（${c.card_code}・${rarityLabel(c.rarity)}）の値段・相場。${mp.join("、")}。価格推移と買い時判定、関連カードも掲載。買取は店別に比較できます。`
+    : `${c.name}（${c.card_code}・${rarityLabel(c.rarity)}）の買取価格・販売価格・フリマ相場と価格推移、買い時判定。買取は店別に比較できます。`; })(),
 `<h1>${esc(c.name)}</h1>
 <p>${chipsHtml(c)}
 <span class="chip">${esc(c.card_code)}</span></p>
@@ -1796,8 +1801,8 @@ function rankBadge(i) {
 }
 const byBuyRealDesc = [...nonBox].filter((c) => c.buyReal)
   .sort((a, b) => b.buyReal.row.price - a.buyReal.row.price);
-page("ranking/index.html", "/ranking/", "デジモンカード高額ランキング｜買取価格・販売価格",
-"デジモンカードの総合ランキング・買取価格（店別比較）・販売価格・フリマ相場の高額ランキング。",
+page("ranking/index.html", "/ranking/", "デジモンカードで一番高いカード｜高額ランキング・買取価格・相場",
+"デジモンカードで一番高いカードは？買取価格・販売価格・フリマ相場の高額ランキング。値段の高い順に毎日記録。",
 `<h1>高額ランキング</h1>
 <h2>高騰トレンド（${risers.some((p) => p.weekly) ? "前日比＋週間" : "前日比"}）</h2>
 ${risers.length ? `<div class="cards">${risers.map((p, i) => cardHtml(p.c, i + 1, "thumb", p)).join("")}</div>` : `<div class="panel muted">前日比で価格が上昇したカードはありませんでした。</div>`}
@@ -1840,7 +1845,7 @@ ${byBuyPbDesc.filter((c) => c.buyPb).slice(0, 100).map((c, i) =>
 
 // ---------- 収録区分・レアリティの一覧ハブ ----------
 // /series/ と /rarity/ に index が無いとサーバが403を返し、ハブURLが死ぬため一覧ページを置く。
-page("series/index.html", "/series/", "デジモンカード収録区分一覧｜弾別買取価格・相場",
+page("series/index.html", "/series/", "デジモンカード 弾・シリーズ別一覧｜買取価格・相場",
 `デジモンカードの収録区分一覧。全${seriesList.length}区分、各区分の収録カードの買取価格・販売価格を観測中。`,
 `<h1>収録区分一覧</h1>
 <p class="muted">収録カードを弾・区分ごとに見る。</p>
