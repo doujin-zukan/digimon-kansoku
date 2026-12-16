@@ -1200,12 +1200,12 @@ const byBuyDesc = [...nonBox].sort((a, b) =>
 // （2026-12-09 社長指示、MTG観測所からの横展開）
 for (const c of nonBox) {
   const cand = [
-    { label: "販売価格（遊々亭）", price: c.sellYuyu?.price },
-    { label: "買取価格（フルアヘッド）", price: c.buyFull?.price },
-    { label: "買取価格（遊々亭）", price: c.buyYuyu?.price },
-    { label: "買取目安（PRICE BASE）", price: c.buyPb?.price },
-    { label: "フリマ相場（中央値）", price: c.furima?.price },
-  ].filter((x) => x.price != null);
+    { label: "販売価格（遊々亭）", price: c.sellYuyu?.price, date: c.sellYuyu?.date },
+    { label: "買取価格（フルアヘッド）", price: c.buyFull?.price, date: c.buyFull?.date },
+    { label: "買取価格（遊々亭）", price: c.buyYuyu?.price, date: c.buyYuyu?.date },
+    { label: "買取目安（PRICE BASE）", price: c.buyPb?.price, date: c.buyPb?.date },
+    { label: "フリマ相場（中央値）", price: c.furima?.price, date: c.furima?.date },
+  ].filter((x) => x.price != null && x.price > 0);
   c.overall = cand.length ? cand.reduce((a, b) => (b.price > a.price ? b : a)) : null;
 }
 const byOverallDesc = [...nonBox].sort((a, b) =>
@@ -1792,6 +1792,51 @@ function rankBadge(i) {
 }
 const byBuyRealDesc = [...nonBox].filter((c) => c.buyReal)
   .sort((a, b) => b.buyReal.row.price - a.buyReal.row.price);
+
+// ---------- ランキングFAQ（検索意図対応） ----------
+// 実データ（ランキング1位等）から生成し、データが無い問は出さない。
+// 可視本文と FAQPage JSON-LD で同じ文面を使う（aHtml はリンク付き版）。
+function faqSection(faqs) {
+  if (!faqs.length) return { html: "", jsonLd: "" };
+  const html = `<h2>よくある質問</h2>\n` + faqs.map((f) =>
+    `<h3>${esc(f.q)}</h3>\n<p>${f.aHtml ?? esc(f.a)}</p>`).join("\n");
+  const obj = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+  const jsonLd = `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>\n`;
+  return { html, jsonLd };
+}
+
+const rankingFaqs = [];
+const topOverall = byOverallDesc.find((c) => c.overall?.price > 0);
+if (topOverall) {
+  const o = topOverall.overall;
+  const a = `当サイトの記録では、${topOverall.name}（${topOverall.card_code}・${rarityLabel(topOverall.rarity)}）が一番高く、${o.label}で${yen(o.price)}${o.date ? `（${o.date}記録）` : ""}です。販売価格・買取価格・買取目安・フリマ相場の中で最も高い記録価格を採用した総合ランキングの1位で、出典によって価格は異なります。`;
+  rankingFaqs.push({
+    q: "デジモンカードで一番高いカードは？",
+    a,
+    aHtml: esc(a).replace(esc(`${topOverall.name}（${topOverall.card_code}・${rarityLabel(topOverall.rarity)}）`),
+      `<a href="/card/${slug(topOverall.code)}/">${esc(topOverall.name)}（${esc(topOverall.card_code)}・${esc(rarityLabel(topOverall.rarity))}）</a>`),
+  });
+}
+const topBuyReal = byBuyRealDesc.find((c) => c.buyReal?.row.price > 0);
+rankingFaqs.push({
+  q: "デジモンカードの買取価格はどこで確認できますか？",
+  a: "このページの「最高買取ランキング（店別比較）」と各カードページで確認できます。買取価格はフルアヘッドと遊々亭の買取表を毎日記録し、2店のうち高い方を最高買取として表示しています。" +
+    (topBuyReal ? `現在の最高買取は${topBuyReal.name}（${topBuyReal.card_code}）の${yen(topBuyReal.buyReal.row.price)}（${SHOP_LABEL[topBuyReal.buyReal.src]}、${topBuyReal.buyReal.row.date}記録）です。` : "") +
+    "実買取価格が無いカードは、PRICE BASEの買取目安を表示します。",
+});
+rankingFaqs.push({
+  q: "ランキングの価格はいつ更新されますか？出典はどこですか？",
+  a: "価格は毎日記録して更新しています。出典は、販売価格と買取価格が遊々亭、買取価格がフルアヘッド、買取目安がPRICE BASE、フリマ相場がYahoo!フリマの出品価格（中央値）です。在庫がないカードの販売価格は、直近に在庫があった時点の価格とその記録日を表示しています。出典ごとに性質が異なるため、価格は単純比較できません。",
+});
+const rankingFaq = faqSection(rankingFaqs);
 page("ranking/index.html", "/ranking/", "デジモンカードで一番高いカード｜高額ランキング・買取価格・相場",
 "デジモンカードで一番高いカードは？買取価格・販売価格・フリマ相場の高額ランキング。値段の高い順に毎日記録。",
 `<h1>高額ランキング</h1>
@@ -1832,7 +1877,8 @@ ${byFurimaDesc.filter((c) => c.furima).slice(0, 100).map((c, i) =>
 <table><tr><th>順位</th><th>カード</th><th>レアリティ</th><th>買取目安</th><th>判定</th></tr>
 ${byBuyPbDesc.filter((c) => c.buyPb).slice(0, 100).map((c, i) =>
 `<tr><td>${rankBadge(i)}</td><td>${rankCell(c)}</td><td>${esc(rarityLabel(c.rarity))}</td><td><b>${yen(c.buyPb.price)}</b></td><td>${judgeBadge(c.judge)}</td></tr>`).join("")}
-</table>`);
+</table>
+${rankingFaq.html}`, { extraHead: rankingFaq.jsonLd });
 
 // ---------- 収録区分・レアリティの一覧ハブ ----------
 // /series/ と /rarity/ に index が無いとサーバが403を返し、ハブURLが死ぬため一覧ページを置く。
