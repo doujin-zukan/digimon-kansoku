@@ -568,6 +568,21 @@ const seriesList = [...seriesGroups.entries()]
     return ka[0] - kb[0] || ka[1] - kb[1] || ka[2].localeCompare(kb[2]);
   });
 
+// カード一覧プルダウン用に表示名が同一の収録区分を1選択肢へまとめる
+// （同名重複の除去。2026-12-16 ホロカ指摘の横展開、ラブカ方式）。
+const seriesOptionGroups = [];
+{
+  const byName = new Map();
+  for (const p of seriesList) {
+    if (!byName.has(p.name)) {
+      const g = { name: p.name, keys: [] };
+      byName.set(p.name, g);
+      seriesOptionGroups.push(g);
+    }
+    byName.get(p.name).keys.push(p.key);
+  }
+}
+
 const rarityGroups = new Map();
 for (const c of nonBox) {
   const r = c.rarity || "—";
@@ -1352,8 +1367,8 @@ page("all-card/index.html", "/all-card/", "デジモンカード一覧｜カー�
 <p class="muted">価格が記録された${nonBox.length}種を収録。価格は${today}時点の記録です。</p>
 <div class="controls">
 <input type="search" id="q" placeholder="カード名・型番で検索（例：アルファモン / BT27-103）" aria-label="カード検索">
-<select id="pack" aria-label="収録区分で絞り込み"><option value="">すべての収録区分</option>${seriesList.map((p) =>
-  `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join("")}</select>
+<select id="pack" aria-label="収録区分で絞り込み"><option value="">すべての収録区分</option>${seriesOptionGroups.map((g) =>
+  `<option value="${esc(g.keys.join(","))}">${esc(g.name)}</option>`).join("")}</select>
 <select id="rarity" aria-label="レアリティで絞り込み"><option value="">すべてのレアリティ</option>${rarityList.map(([r]) =>
   `<option value="${esc(r)}">${esc(rarityLabel(r))}</option>`).join("")}</select>
 <select id="sort" aria-label="並び替え">
@@ -1420,7 +1435,7 @@ page("all-card/index.html", "/all-card/", "デジモンカード一覧｜カー�
   function apply(){
     var s = q.value.trim().toLowerCase();
     current = DATA.filter(function(c){
-      if (pack.value && c.seriesKey !== pack.value) return false;
+      if (pack.value && pack.value.split(',').indexOf(c.seriesKey) < 0) return false;
       if (rarity.value && c.rarityKey !== rarity.value) return false;
       if (s && c.name.toLowerCase().indexOf(s)<0 && c.cardCode.toLowerCase().indexOf(s)<0 &&
           c.rarity.toLowerCase()!==s && c.series.toLowerCase().indexOf(s)<0) return false;
