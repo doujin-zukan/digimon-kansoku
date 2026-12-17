@@ -35,7 +35,7 @@ check("親ディレクトリ用リダイレクトstub存在", redirectStubs.leng
   redirectStubs.map((f) => path.relative(DIST, f)).join(","));
 check("手動広告スロット（div.ad-slot）全ページ", count(/class="ad-slot[ "]/) === n);
 check("スロットID 9533069498 全ページ", count(/data-ad-slot="9533069498"/) === n);
-check("手動広告ちょうど1枠 全ページ", texts.every((t) => (t.match(/data-ad-slot=/g) || []).length === 1));
+check("手動広告2〜4枠 全ページ", texts.every((t) => { const c = (t.match(/data-ad-slot=/g) || []).length; return c >= 2 && c <= 4; }));
 check("発行者 ca-pub-9549524315892885 全ページ",
   count(/ca-pub-9549524315892885/) === n);
 check("auto+全幅レスポンシブ 全ページ",
