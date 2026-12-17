@@ -15,6 +15,12 @@
   全区分分を " / " で併記する（配布元違いの同定に使うため）。
   プロモ系の同一型番×同一仕様・配布元違いもこの方式で束ねる
   （価格出典側は入手情報ヒントで照合し、特定できなければ不採用）。
+- ただし同一 code で名前・レアリティ・画像URLが違う行は、別
+  バリアント（イラスト違い等）が同じ仕様マーカーに潰れている
+  可能性として衝突扱いにする（2026-12-17 ホロカ hBP04-012-SR
+  バリアント欠落の横展開PDCA）。無言で先勝ちマージせず、stderr
+  警告＋runs note の dup_conflicts に件数を記録する。分離には
+  新しい _pN の割り当て判断が要るため自動分離はしない。
 - HTMLは data/raw/list_<id>.html にキャッシュし再開可能。
   --fresh でキャッシュを捨てて再取得する。
 """
@@ -182,6 +188,16 @@ def main():
         time.sleep(INTERVAL)
     categories = [(int(cid), label.strip())
                   for cid, label in OPTION_RE.findall(top_html)]
+    # カテゴリID形式が変わった場合に無言で取りこぼさないよう、
+    # 【XX-n】ラベルなのに6桁IDで拾えなかった選択肢を検出する
+    # （2026-12-13 PDCA、ラブカBP8 LLE欠落の横展開）
+    missed_opts = [(v, label.strip()) for v, label in re.findall(
+        r'<option[^>]*value="([^"]*)"[^>]*>([^<]*)</option>', top_html)
+        if re.search(r"【[A-Z]+-\d+】", label)
+        and not re.fullmatch(r"\d{6}", v)]
+    if missed_opts:
+        print("WARNING: category options not captured by OPTION_RE: %s"
+              % (missed_opts,), file=sys.stderr, flush=True)
     categories.sort(key=lambda c: set_code_of(c[1]) == "PROMO")
     print("categories: %d" % len(categories), flush=True)
     if len(categories) < 50:
@@ -191,6 +207,9 @@ def main():
 
     variants = {}
     dup_notes = []
+    dup_conflicts = []
+    zero_cats = []
+    no_rarity = 0
     total_rows = 0
     consec_fail = 0
     aborted = False
@@ -218,21 +237,46 @@ def main():
                 f.write(html)
             time.sleep(INTERVAL)
         rows = parse_category(html)
+        if not rows:
+            # マークアップ変更等でカテゴリ丸ごと0件になっても
+            # 気づけるよう警告＋runs記録する
+            print("WARNING: category %d (%s) parsed 0 rows"
+                  % (cid, label), file=sys.stderr, flush=True)
+            zero_cats.append(str(cid))
         total_rows += len(rows)
         sc = set_code_of(label)
         for oid, cardno, name, rarity, source, img_url in rows:
             code, base, num, finish = split_code(oid)
             if cardno and cardno != base:
-                dup_notes.append("ID/型番不一致 %s vs %s (%s)"
-                                 % (oid, cardno, label))
+                note = ("ID/型番不一致 %s vs %s (%s)"
+                        % (oid, cardno, label))
+                dup_notes.append(note)
+                dup_conflicts.append(note)
             if code in variants:
                 v = variants[code]
                 if source and source not in v["sources"]:
                     v["sources"].append(source)
-                dup_notes.append(
-                    "重複 %s: %s / %s (name=%s rarity=%s src=%s)"
-                    % (code, v["label"], label, name, rarity, source))
+                # 同一 code（型番＋仕様マーカー）でも名前・レアリティ・
+                # 画像が違えば別バリアントの潰れを疑い、衝突として
+                # 警告・記録する（入手情報だけの違いは従来どおり束ねる）
+                diffs = []
+                if v["name"] != name:
+                    diffs.append("name %r != %r" % (v["name"], name))
+                if (v["rarity"] or "") != (rarity or ""):
+                    diffs.append("rarity %r != %r"
+                                 % (v["rarity"], rarity))
+                if (v["image_url"] or "") != (img_url or ""):
+                    diffs.append("image %r != %r"
+                                 % (v["image_url"], img_url))
+                note = ("重複 %s: %s / %s (name=%s rarity=%s src=%s)"
+                        % (code, v["label"], label, name, rarity, source))
+                if diffs:
+                    note += " CONFLICT " + "; ".join(diffs)
+                    dup_conflicts.append(note)
+                dup_notes.append(note)
                 continue
+            if not rarity:
+                no_rarity += 1
             variants[code] = {
                 "base": base, "name": name, "set_code": sc,
                 "label": label, "num": num, "rarity": rarity,
@@ -243,7 +287,11 @@ def main():
               % (cid, sc, label, len(rows), len(variants)), flush=True)
 
     for note in dup_notes:
-        print("NOTE", note, flush=True)
+        if note in dup_conflicts:
+            print("WARNING: variant collision:", note,
+                  file=sys.stderr, flush=True)
+        else:
+            print("NOTE", note, flush=True)
 
     conn = sqlite3.connect(DB_PATH)
     conn.executescript(SCHEMA)
@@ -268,13 +316,17 @@ def main():
     conn.execute(
         "INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?)",
         (TODAY, "master", total_rows, done,
-         "categories=%d variants=%d base=%d dups=%d%s"
+         "categories=%d variants=%d base=%d dups=%d dup_conflicts=%d "
+         "zero_cats=%s no_rarity=%d missed_opts=%d%s"
          % (len(categories), n, nb, len(dup_notes),
-            " ABORTED" if aborted else "")))
+            len(dup_conflicts),
+            ",".join(zero_cats) or "none", no_rarity,
+            len(missed_opts), " ABORTED" if aborted else "")))
     conn.commit()
     conn.close()
-    print("DONE master rows=%d variants=%d base_codes=%d dup_notes=%d%s"
-          % (total_rows, n, nb, len(dup_notes),
+    print("DONE master rows=%d variants=%d base_codes=%d dup_notes=%d "
+          "dup_conflicts=%d%s"
+          % (total_rows, n, nb, len(dup_notes), len(dup_conflicts),
              " ABORTED" if aborted else ""), flush=True)
     return 1 if aborted else 0
 
